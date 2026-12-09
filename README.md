@@ -19,37 +19,90 @@ internet ni de terceros, arranca en segundos y tiene datos de prueba precargados
 
 ### Cómo funciona el stack
 
+Cuando ejecutás `docker compose up`, Docker levanta **3 contenedores** que se
+comunican entre sí en una red privada interna. Desde tu máquina solo ves el
+puerto 4200 (frontend). Los puertos del backend y la base de datos son
+**internos** — el navegador nunca los toca directamente.
+
 ```
 Tu navegador (localhost:4200)
         │
         ▼
-┌───────────────────┐
-│  nginx (frontend) │  ← sirve la app Angular compilada
-│   puerto 4200     │
-└────────┬──────────┘
-         │  /api/* → proxy interno
-         ▼
-┌───────────────────┐
-│ NestJS (backend)  │  ← API REST + JWT auth
-│   puerto 3000     │     corre seed al arrancar
-│   (interno)       │
-└────────┬──────────┘
-         │
-         ▼
-┌───────────────────┐
-│   PostgreSQL 16   │  ← base de datos persistente
-│   puerto 5432     │     volumen: postgres_data
-│   (interno)       │
-└───────────────────┘
+┌─────────────────────────────────────────────┐
+│            CONTENEDOR: frontend             │
+│   nginx sirve la app Angular compilada      │
+│   puerto externo: 4200 → interno: 80        │
+│                                             │
+│   Cuando el JS llama a /api/players,        │
+│   nginx intercepta ese path y hace          │
+│   un proxy_pass al contenedor backend       │
+└────────────────────┬────────────────────────┘
+                     │  proxy interno /api/ → http://backend:3000/
+                     ▼
+┌─────────────────────────────────────────────┐
+│            CONTENEDOR: backend              │
+│   NestJS (Node.js) — API REST + JWT auth    │
+│   puerto interno: 3000 (no expuesto)        │
+│                                             │
+│   Al arrancar corre el seed:                │
+│   · crea usuario demo@xacademy.com          │
+│   · crea 6 jugadores con stats FIFA         │
+│   Luego queda escuchando peticiones         │
+└────────────────────┬────────────────────────┘
+                     │  TypeORM → PostgreSQL
+                     ▼
+┌─────────────────────────────────────────────┐
+│            CONTENEDOR: postgres             │
+│   PostgreSQL 16 — base de datos             │
+│   puerto interno: 5432 (no expuesto)        │
+│                                             │
+│   Datos guardados en volumen Docker         │
+│   "postgres_data" → sobreviven reinicios    │
+└─────────────────────────────────────────────┘
 ```
 
-- El **frontend** no habla directamente con el backend por red. Las llamadas a
-  `/api/` las intercepta nginx y las redirige al contenedor `backend:3000`
-  internamente, así el navegador nunca necesita acceder a ese puerto.
-- La **base de datos** persiste en un volumen Docker (`postgres_data`), así los
-  datos sobreviven reinicios. Para borrarla: `docker compose down -v`.
-- Al arrancar, el **backend corre un seed** que crea el usuario demo y los
-  jugadores de prueba si no existen todavía.
+**El flujo de una petición paso a paso:**
+
+1. Abrís `http://localhost:4200` → nginx devuelve el `index.html` con la app Angular.
+2. Angular arranca en el navegador y hace una llamada HTTP a `/api/auth/login`.
+3. Esa URL es relativa, así que va a `http://localhost:4200/api/auth/login`.
+4. nginx recibe esa petición, ve que empieza con `/api/` y la redirige internamente
+   a `http://backend:3000/auth/login` (dentro de la red Docker).
+5. NestJS procesa la petición, consulta PostgreSQL y devuelve la respuesta.
+6. nginx le reenvía la respuesta al navegador.
+
+El navegador en ningún momento sabe que existe un servidor en el puerto 3000.
+Todo pasa por el puerto 4200.
+
+**Por qué el backend no tiene puerto expuesto — y qué significa para vos:**
+
+El backend corre **solo dentro de la red Docker**. Desde tu máquina no podés
+abrir `localhost:3000` porque ese puerto no está mapeado al host — es intencional,
+toda comunicación pasa por nginx en el puerto 4200.
+
+> **Importante:** para usar la app solo necesitás abrir **http://localhost:4200**.
+> No necesitás acceder al backend directamente. El login, la carga de jugadores
+> y todo lo demás funciona a través de ese único puerto.
+
+Si querés acceder al backend directamente desde tu host (por ejemplo para probar
+endpoints en Postman o ver la documentación Swagger), tenés que exponer el puerto
+temporalmente. Editá el `docker-compose.yml` de la raíz:
+
+```yaml
+backend:
+  expose:
+    - "3000"      # ← reemplazá esta línea por la de abajo
+  ports:
+    - "3000:3000" # ← así el puerto queda accesible desde tu máquina
+```
+
+Luego reiniciá:
+
+```bash
+docker compose up -d
+```
+
+Y abrís `http://localhost:3000/api/docs` para ver Swagger.
 
 ---
 
@@ -86,6 +139,14 @@ Al arrancar el backend se crean automáticamente el usuario demo y los jugadores
 | A. Putellas | FC Barcelona | 91 | CAM, CM |
 
 Cada jugador tiene estadísticas por versión FIFA (2019–2023) para ver la evolución en el timeline.
+
+> **Fuente de los datos:** los valores de overall, pace, shooting, passing, dribbling,
+> defending, physic y demás atributos provienen de [SoFIFA](https://sofifa.com),
+> la base de datos de referencia para las versiones del videojuego EA Sports FIFA / FC.
+> SoFIFA recopila y mantiene las estadísticas de cada jugador edición por edición
+> desde 2007. Las fotos de los jugadores también se sirven desde su CDN
+> (`cdn.sofifa.net`). Los datos usados en el seed son de carácter ilustrativo
+> y no representan valores oficiales de EA Sports.
 
 Para parar todo:
 
