@@ -1,4 +1,9 @@
+// URL de la API: se toma de window.__XACADEMY_API_URL__ (definida en assets/env.js,
+// generada en runtime por el contenedor desde la variable de entorno API_URL).
+// El fallback es el backend local.
+const runtimeApiUrl = (globalThis as any).__XACADEMY_API_URL__ as string | undefined;
+
 export const environment = {
   production: false,
-  apiUrl: 'http://localhost:3000',
+  apiUrl: runtimeApiUrl || 'http://localhost:3000',
 };

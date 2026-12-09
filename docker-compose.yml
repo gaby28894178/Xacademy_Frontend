@@ -1,0 +1,17 @@
+# Este compose levanta SOLO el frontend.
+# Para el stack completo (postgres + backend + frontend) usá el docker-compose.yml
+# de la carpeta raíz: C:\Users\PC\Desktop\xacademiFront\docker-compose.yml
+
+services:
+  frontend:
+    build: .
+    container_name: xacademy-frontend
+    ports:
+      - "4200:80"
+    environment:
+      # Cambiá según dónde esté el backend:
+      # Backend en tu máquina (sin Docker):
+      API_URL: http://localhost:3000
+      # Backend en la nube:
+      # API_URL: https://xacademy-backend.onrender.com
+    restart: unless-stopped

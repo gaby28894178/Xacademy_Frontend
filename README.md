@@ -1,27 +1,104 @@
-# Frontend
+# Xacademy Frontend
 
-This project was generated with [Angular CLI](https://github.com/angular/angular-cli) version 17.3.17.
+Frontend de Xacademy construido con **Angular 17** + **Tailwind CSS**.
 
-## Development server
+---
 
-Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The application will automatically reload if you change any of the source files.
+## 🚀 Levantar todo con Docker (recomendado)
 
-## Code scaffolding
+El stack completo (frontend + backend + base de datos) se levanta desde la carpeta raíz con un solo comando:
 
-Run `ng generate component component-name` to generate a new component. You can also use `ng generate directive|pipe|service|class|guard|interface|enum|module`.
+```bash
+# Desde C:\Users\PC\Desktop\xacademiFront\
+docker compose up --build -d
+```
 
-## Build
+Abrí **http://localhost:4200** en el navegador.
 
-Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory.
+Para parar todo:
 
-## Running unit tests
+```bash
+docker compose down
+```
 
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
+Para ver logs:
 
-## Running end-to-end tests
+```bash
+docker compose logs -f
+docker compose logs -f frontend   # solo frontend
+docker compose logs -f backend    # solo backend
+```
 
-Run `ng e2e` to execute the end-to-end tests via a platform of your choice. To use this command, you need to first add a package that implements end-to-end testing capabilities.
+---
 
-## Further help
+## 💻 Correr en local sin Docker
 
-To get more help on the Angular CLI use `ng help` or go check out the [Angular CLI Overview and Command Reference](https://angular.io/cli) page.
+```bash
+# 1. Instalar dependencias
+npm ci --legacy-peer-deps
+
+# 2. Levantar el servidor de desarrollo
+npm start
+```
+
+Abrí **http://localhost:4200**. Requiere que el backend esté corriendo por separado.
+
+---
+
+## 🔧 Variable de entorno `API_URL`
+
+La URL de la API se inyecta en **runtime** al arrancar el contenedor, sin recompilar la imagen.
+Se configura en el `docker-compose.yml` de la raíz:
+
+```yaml
+environment:
+  API_URL: /api   # nginx hace proxy internamente a backend:3000
+```
+
+| Escenario | `API_URL` |
+|---|---|
+| Stack completo con Docker (default) | `/api` |
+| Solo frontend Docker, backend local | `http://localhost:3000` |
+| Solo frontend Docker, backend en la nube | `https://xacademy-backend.onrender.com` |
+
+---
+
+## 🏗️ Build manual
+
+```bash
+npm run build
+# artefactos en dist/frontend/browser
+```
+
+---
+
+## 📦 Scripts
+
+| Comando | Descripción |
+|---|---|
+| `npm start` | Dev server en http://localhost:4200 |
+| `npm run build` | Build de producción |
+| `npm test` | Tests unitarios con Karma |
+
+---
+
+## 🗂️ Estructura
+
+```
+src/
+├── app/
+│   ├── core/
+│   │   ├── guards/        # auth guard
+│   │   ├── interceptors/  # JWT interceptor
+│   │   └── services/      # auth, players
+│   └── pages/
+│       ├── login/
+│       ├── players-list/
+│       ├── player-create/
+│       ├── player-detail/
+│       ├── player-edit/
+│       └── player-timeline/
+├── environments/          # dev / prod
+└── assets/
+    └── env.js             # generado por el contenedor al arrancar
+```
